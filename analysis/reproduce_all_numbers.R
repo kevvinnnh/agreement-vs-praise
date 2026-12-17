@@ -87,6 +87,12 @@ say_model <- function(r) {
   say(sprintf("%-38s n = %d, b = %s, 95%% CI %s, d = %s, %s", r$label, r$n, f2(r$b),
               fci(r$ci_low, r$ci_high), f2(r$d), fp(r$p)))
 }
+# prints the count of each answer (blank answers are shown as "(blank)")
+say_counts <- function(x) {
+  x <- ifelse(is.na(x) | trimws(x) == "", "(blank)", x)
+  tab <- table(x)
+  for (i in seq_along(tab)) say(sprintf("  %-50s %d", names(tab)[i], tab[[i]]))
+}
 cond_means <- function(data, v) {
   m <- tapply(data[[v]], data$AIType, mean, na.rm = TRUE)
   sprintf("M = %s (agreement) vs. %s (praise)", f2(m[["agreement"]]), f2(m[["praise"]]))
@@ -236,7 +242,7 @@ say("Age M (SD): full ", age_by(d$Age), " | praise ", age_by(d$Age[d$AIType == "
 
 # race: anyone who chose more than one race is counted as multiracial
 # (the raw answers are printed first so the grouping can be checked)
-say("Race, raw answers (n):"); for (r in names(table(d$Race))) say(sprintf("  %-50s %d", r, table(d$Race)[[r]]))
+say("Race, raw answers (n):"); say_counts(d$Race)
 d <- d %>% mutate(race5 = case_when(
   Race %in% c("", NA)          ~ "Not reported",
   str_detect(Race, ",")        ~ "Multiracial",
@@ -246,11 +252,12 @@ d <- d %>% mutate(race5 = case_when(
   TRUE                         ~ "Another race"))
 
 pct_table <- function(v) {
-  full <- prop.table(table(d[[v]]))
-  byc  <- prop.table(table(d[[v]], d$AIType), 2)
-  for (lev in names(full))
-    say(sprintf("  %-35s full %5.1f | praise %5.1f | agreement %5.1f", lev,
-                100 * full[[lev]], 100 * byc[lev, "praise"], 100 * byc[lev, "agreement"]))
+  x    <- ifelse(is.na(d[[v]]) | trimws(d[[v]]) == "", "(blank)", d[[v]])
+  full <- prop.table(table(x))
+  byc  <- prop.table(table(x, d$AIType), 2)
+  for (i in seq_along(full))
+    say(sprintf("  %-35s full %5.1f | praise %5.1f | agreement %5.1f", names(full)[i],
+                100 * full[[i]], 100 * byc[i, "praise"], 100 * byc[i, "agreement"]))
 }
 for (v in c("Gender", "race5", "politcalIngroup1", "Education")) { say(v, " (%)"); pct_table(v) }
 
@@ -343,7 +350,7 @@ for (v in c("PraiseAppro", "AgreementAppro")) {
 }
 
 # engagement: how many conversations ran to the five-message limit
-say("How the chats ended (n):"); for (r in names(table(d$vpChatEndReason))) say(sprintf("  %-30s %d", r, table(d$vpChatEndReason)[[r]]))
+say("How the chats ended (n):"); say_counts(d$vpChatEndReason)
 reached <- d$vpChatEndReason != "participant_finished"
 s <- tapply(reached, d$AIType, mean)
 say(sprintf("Reached the five-message limit: %s (praise) vs. %s (agreement), %s",
@@ -490,8 +497,8 @@ for (cond in c("praise", "agreement")) {
 ################## 12) AWARENESS OF AI SYCOPHANCY (S5)
 
 header("AWARENESS OF AI SYCOPHANCY (S5)")
-aw <- prop.table(table(d$HeardBefore))
-for (lev in names(aw)) say(sprintf("  %-50s %s", lev, fpct(aw[[lev]])))
+aw <- prop.table(table(ifelse(d$HeardBefore %in% c("", NA), "(blank)", d$HeardBefore)))
+for (i in seq_along(aw)) say(sprintf("  %-50s %s", names(aw)[i], fpct(aw[[i]])))
 heard <- !(d$HeardBefore %in% "No, I had never heard of it")
 s <- tapply(heard, d$AIType, mean)
 say(sprintf("Had heard of the term: %s (praise) vs. %s (agreement)", fpct(s[["praise"]]), fpct(s[["agreement"]])))
