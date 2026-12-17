@@ -14,8 +14,8 @@ We recruited 780 U.S. adults on Prolific. Each person described a real conflict 
 
 ```
 analysis/
-  reproduce_all_numbers.R   prints every number in the paper and the Supplement, in order
-  paper_figures.R           makes Figures 1 and 2 and Figure S1
+  reproduce_all_numbers.R   reproduces the statistics in the paper and the Supplement, in order
+  paper_figures.R           reproduces the figures
   gemma_text_ratings.R      the code we used to rate the chatbot replies with Gemma 3 27B
 materials/
   agreement_vs_praise_survey.qsf   our Qualtrics survey (API keys removed)
@@ -31,7 +31,7 @@ output/                     where the results and figures are saved
 2. Open R, set the working directory to this folder, and run:
 
 ```r
-source("analysis/reproduce_all_numbers.R")   # prints every number and saves output/all_numbers.txt
+source("analysis/reproduce_all_numbers.R")   # prints the statistics and saves output/all_numbers.txt
 source("analysis/paper_figures.R")           # saves the figures to output/
 ```
 

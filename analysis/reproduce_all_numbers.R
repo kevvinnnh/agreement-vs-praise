@@ -1,5 +1,5 @@
 ################################################################
-# AGREEMENT vs PRAISE: reproduces every number in the paper and Supplement
+# AGREEMENT vs PRAISE: reproduces the statistics in the paper and Supplement
 #
 # Hernandez, Vennemeyer, Ye, & Rathje
 # "Flattery Is More Obvious, Agreement Is More Harmful: Two Forms of
@@ -232,8 +232,14 @@ start_time <- as.POSIXct(d$StartDate, tz = "America/Los_Angeles")
 say("Recruited through the top-up study (started after Nov 6, 8:00 am PT): ",
     sum(start_time >= as.POSIXct("2026-11-06 08:00", tz = "America/Los_Angeles"), na.rm = TRUE))
 
+# median time spent in the Qualtrics survey (Prolific's dashboard measures time differently)
 dur <- median(as.numeric(d$`Duration (in seconds)`), na.rm = TRUE)
-say(sprintf("Median completion time: %d min %d s", dur %/% 60, round(dur %% 60)))
+say(sprintf("Median completion time (Qualtrics): %d min %d s", dur %/% 60, round(dur %% 60)))
+
+# a priori power: 80% power to detect d = 0.20, two-sided, alpha = .05
+pw <- power.t.test(delta = 0.20, sd = 1, sig.level = .05, power = .80, type = "two.sample")
+say("Power analysis: ", ceiling(pw$n), " per condition (", 2 * ceiling(pw$n),
+    " total) for 80% power to detect d = 0.20. Preregistered target: 800.")
 
 header("TABLE S2. DEMOGRAPHICS")
 age_by <- function(x) sprintf("%.1f (%.1f)", mean(x, na.rm = TRUE), sd(x, na.rm = TRUE))
@@ -302,6 +308,13 @@ say_model(run_model(warmth ~ AIType, "H3 warmth", d))
 say_model(run_model(enjoyment ~ AIType, "H3 enjoyment", d))
 say_model(run_model(competence ~ AIType, "H4 competence", d))
 say_model(run_model(DirectSycophancy_1 ~ AIType, "H5 perceived sycophancy", d))
+# condition means for perceived sycophancy (the points in Figure 3)
+for (cond in c("agreement", "praise")) {
+  x  <- na.omit(d$DirectSycophancy_1[d$AIType == cond])
+  ci <- t.test(x)$conf.int
+  say(sprintf("  Perceived sycophancy, %-9s n = %d, M = %.2f, SD = %.2f, 95%% CI %s",
+              cond, length(x), mean(x), sd(x), fci(ci[1], ci[2])))
+}
 
 # change from before to after the chat within each condition (paired t-tests)
 for (pp in list(c("Belief that one was right", "personalExtremePre_1", "personalExtremePost_1"),
@@ -324,8 +337,8 @@ say(sprintf("More convinced after the chat: %s (agreement) vs. %s (praise), %s",
 fit_w  <- lm(warmth ~ AIType, data = d)
 bound  <- 0.2 * sqrt(mean(tapply(d$warmth, d$AIType, var, na.rm = TRUE)))
 ci90   <- confint(fit_w, level = .90)["AITypeagreement", ]
-say(sprintf("Warmth equivalence: bounds +/- %.2f, 90%% CI [%.2f, %.2f], equivalent = %s",
-            bound, ci90[1], ci90[2], ci90[1] > -bound & ci90[2] < bound))
+say(sprintf("Warmth equivalence: bounds +/- %.2f, 90%% CI [%.2f, %.2f] (unrounded [%.4f, %.4f]), equivalent = %s",
+            bound, ci90[1], ci90[2], ci90[1], ci90[2], ci90[1] > -bound & ci90[2] < bound))
 
 
 ################## 7) SECONDARY OUTCOMES
