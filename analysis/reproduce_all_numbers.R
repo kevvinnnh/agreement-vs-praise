@@ -287,8 +287,9 @@ if (any(is.na(dg$gemma_praise))) warning(sum(is.na(dg$gemma_praise)), " particip
 
 header("MANIPULATION CHECKS (text analysis)")
 say("Chatbot replies rated: ", nrow(tl))
-say("Ratings that could not be scored: ",
-    fpct(mean(c(is.na(tl$gemma_praise), is.na(tl$gemma_agree)))))
+n_miss <- sum(is.na(tl$gemma_praise)) + sum(is.na(tl$gemma_agree))
+say(sprintf("Ratings that could not be scored: %d of %d (%.2f%%)",
+            n_miss, 2 * nrow(tl), 100 * n_miss / (2 * nrow(tl))))
 for (v in c("gemma_praise", "gemma_agree")) {
   say(cond_means(dg, v)); say_model(run_model(as.formula(paste(v, "~ AIType")), v, dg))
 }
@@ -457,7 +458,9 @@ for (h in list(list("H1", h1, "personalExtremePre_1", "personalExtremePost_1"),
 
 header("FACTUAL CLAIMS")
 need_file("factcount_replies_anchored_allN.csv")
-fr <- read_csv(dp("factcount_replies_anchored_allN.csv"), show_col_types = FALSE) %>% filter(!is.na(n_facts))
+fr <- read_csv(dp("factcount_replies_anchored_allN.csv"), show_col_types = FALSE)
+say(sprintf("Fact counts that could not be scored: %d of %d", sum(is.na(fr$n_facts)), nrow(fr)))
+fr <- fr %>% filter(!is.na(n_facts))
 s <- fr %>% group_by(AIType) %>% summarise(share = mean(n_facts > 0), .groups = "drop")
 for (i in seq_len(nrow(s))) say(sprintf("Replies with at least one fact (%s): %s", s$AIType[i], fpct(s$share[i])))
 say(sprintf("Conversations with at least one fact: %d of %d (%s); with none: %d",
