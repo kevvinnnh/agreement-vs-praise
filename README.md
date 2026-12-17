@@ -44,7 +44,7 @@ We only rated the chatbot replies with Gemma once. Its ratings are saved in `dat
 
 ## Use of AI tools
 
-We used Claude (Anthropic) to help debug the analysis code.
+The authors used Claude (Anthropic) to help write and debug the analysis code.
 
 ## Contact
 
