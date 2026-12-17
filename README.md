@@ -18,7 +18,8 @@ analysis/
   paper_figures.R           reproduces the figures
   gemma_text_ratings.R      the code we used to rate the chatbot replies with Gemma 3 27B
 materials/
-  agreement_vs_praise_survey.qsf   our Qualtrics survey (API keys removed)
+  agreement_vs_praise_survey.pdf   every survey question, in order, as participants saw them
+  agreement_vs_praise_survey.qsf   our Qualtrics survey file (API keys and phone numbers removed)
   system_prompts.md                the system prompts for the two chatbots
 data/
   README.md                 a description of each data file
