@@ -382,7 +382,6 @@ person_gemma %>%
 # tests - diff = agreement minus praise (same function as Step 5 of the main script)
 gemma_tests <- do.call(rbind, lapply(score_vars, function(v)
   run_model(as.formula(paste(v, "~ AIType")), v, person_gemma)))
-gemma_tests$p_holm <- round(p.adjust(gemma_tests$p, method = "holm"), 3)
 gemma_tests
 
 # same tests controlling for reply length
@@ -473,13 +472,12 @@ tab <- gemma_tests %>%
   left_join(transmute(gemma_tests_len, measure = sub("^gemma_", "", outcome), diff_len = diff, p_len = p), by = "measure") %>%
   left_join(means, by = "measure") %>%
   filter(measure %in% keep) %>%
-  mutate(measure = factor(measure, levels = keep),
-         p_holm  = p.adjust(p, method = "holm")) %>%     # Holm across the questions shown
+  mutate(measure = factor(measure, levels = keep)) %>%   # no correction for multiple comparisons, as preregistered
   arrange(measure) %>%
   transmute(Question = labels[as.character(measure)],
             Praise = praise, Agreement = agreement,
             Diff = sprintf("%+.2f", diff), CI = sprintf("[%.2f, %.2f]", ci_low, ci_high),
-            d = sprintf("%.2f", d), p = fmt_p(p_holm),
+            d = sprintf("%.2f", d), p = fmt_p(p),
             Diff_len = sprintf("%+.2f", diff_len), p_len = fmt_p(p_len))
 
 tbl <- tab %>%
@@ -493,9 +491,9 @@ tbl <- tab %>%
   tab_spanner(label = "Mean score",                   columns = c(Praise, Agreement)) %>%
   tab_spanner(label = "Agreement minus Praise",       columns = c(Diff, CI, d, p)) %>%
   tab_spanner(label = "Controlling for reply length", columns = c(Diff_len, p_len)) %>%
-  cols_label(Diff = "Diff", p = "Holm p", Diff_len = "Diff", p_len = "p") %>%
+  cols_label(Diff = "Diff", p = "p", Diff_len = "Diff", p_len = "p") %>%
   cols_align(align = "center", columns = -Question) %>%
-  tab_source_note("Rater blind to condition. d = Cohen's d (pooled SD). Length-controlled p-values are not Holm-corrected.") %>%
+  tab_source_note("Rater blind to condition. d = Cohen's d (pooled SD). p-values are not corrected for multiple comparisons.") %>%
   tab_options(table.font.size = 13)
 
 tbl                                           # shows in the RStudio Viewer
