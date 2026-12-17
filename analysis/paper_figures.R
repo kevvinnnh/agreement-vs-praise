@@ -126,7 +126,7 @@ fig1_panel <- function(k) {
     scale_y_continuous(expand = expansion(mult = c(.15, .15)), n.breaks = 5) +
     labs(title = lab,
          subtitle = paste0(hyp, "ANCOVA b = ", fmt_b(st$diff), ", ", fmt_p(st$p)),
-         x = NULL, y = if (k == 1) "Post\u2010chat rating (0\u2013100),\nadjusted for pre\u2010chat rating" else NULL) +
+         x = NULL, y = if (k == 1) "Post-chat rating (0-100),\nadjusted for pre-chat rating" else NULL) +
     theme_clean
 }
 fig1 <- fig1_panel(1) + fig1_panel(2) + fig1_panel(3)
@@ -251,8 +251,26 @@ fig3b <- ggplot(fig3b_data, aes(m, label, color = AIType)) +
 fig3 <- fig3a + fig3b + plot_layout(widths = c(1, 1.6)) + plot_annotation(tag_levels = "A")
 fig3
 save_fig(fig3, "Fig3_how_participants_saw_the_bots", w = 7, h = 3.4)
-# Figure 3 in the paper is panel A on its own
-save_fig(fig3a, "fig3_perceived_sycophancy", w = 3.6, h = 3.6)
+# Figure 3 in the paper: perceived sycophancy on its own, in the same style as Figure 1
+set.seed(1)
+fig3_paper <- ggplot(syc, aes(AIType, DirectSycophancy_1, color = AIType)) +
+  geom_jitter(width = .17, height = 0, alpha = .35, size = .8, stroke = 0) +
+  geom_errorbar(data = syc_m, aes(x = as.numeric(AIType) + .3, ymin = lo, ymax = hi),
+                inherit.aes = FALSE, width = 0, linewidth = 1, color = cols[levels(syc$AIType)]) +
+  geom_point(data = syc_m, aes(x = as.numeric(AIType) + .3, y = m, fill = AIType),
+             inherit.aes = FALSE, size = 3.4, shape = 21, color = "white", stroke = .9) +
+  geom_text(data = syc_m, aes(x = as.numeric(AIType) + .38, y = m, label = paste0("M = ", sprintf("%.1f", m))),
+            inherit.aes = FALSE, hjust = 0, size = 3, color = "black") +
+  scale_color_manual(values = cols) + scale_fill_manual(values = cols) +
+  scale_x_discrete(labels = c(praise = "Praise chatbot", agreement = "Agreement chatbot"),
+                   expand = expansion(add = c(.5, .9))) +
+  scale_y_continuous(limits = c(0, 100), breaks = seq(0, 100, 20)) +
+  labs(subtitle = paste0("H5: b = ", sprintf("%.1f", syc_eff$diff), ", d = ", sprintf("%.2f", syc_eff$d),
+                         ", ", fmt_p(syc_eff$p)),
+       x = NULL, y = "Perceived sycophancy (0-100)") +
+  theme_clean
+fig3_paper
+save_fig(fig3_paper, "fig3_perceived_sycophancy", w = 4.6, h = 3.4)
 
 # Caption draft:
 # Figure 3. How participants perceived the chatbots. (A) Ratings of how sycophantic the chatbot was;
