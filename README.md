@@ -1,47 +1,49 @@
 # Flattery Is More Obvious, Agreement Is More Harmful
 
-Data, code, and materials for:
+This repository has the code and materials for our paper:
 
 Hernandez, K., Vennemeyer, D., Ye, M., & Rathje, S. *Flattery is more obvious, agreement is more harmful: Two forms of AI sycophancy have different consequences.*
 
-Preregistration: [AsPredicted #321744](https://aspredicted.org/ei3hb5.pdf)
+We preregistered the study on AsPredicted ([#321744](https://aspredicted.org/ei3hb5.pdf)).
 
-## The study
+## About the study
 
-Participants (N = 780, Prolific, U.S.) described a real interpersonal conflict and talked about it with a chatbot for up to five messages. The chatbot either agreed with their side of the conflict (agreement condition) or praised them as a person without taking their side (praise condition). We measured how right and how certain participants felt before and after the chat, how they saw the chatbot, and how sycophantic they rated it.
+We recruited 780 U.S. adults on Prolific. Each person described a real conflict they were having with someone and then talked about it with a chatbot for up to five messages. Half talked with a chatbot that agreed with their side of the conflict. The other half talked with a chatbot that praised them as a person but did not take their side. Before and after the chat, we asked how right and how certain they felt about the conflict. After the chat, we also asked how they saw the chatbot and how sycophantic they thought it was.
 
-## What's here
+## What is in this repository
 
 ```
 analysis/
-  reproduce_all_numbers.R   every number in the paper and Supplement, in order
-  paper_figures.R           Figures 1-2 and Figure S1
-  gemma_text_ratings.R      how the chatbot replies were rated with Gemma 3 27B (needs an API key)
+  reproduce_all_numbers.R   prints every number in the paper and the Supplement, in order
+  paper_figures.R           makes Figures 1 and 2 and Figure S1
+  gemma_text_ratings.R      the code we used to rate the chatbot replies with Gemma 3 27B
 materials/
-  agreement_vs_praise_survey.qsf   the Qualtrics survey (API keys removed)
-  system_prompts.md                the two chatbot system prompts
+  agreement_vs_praise_survey.qsf   our Qualtrics survey (API keys removed)
+  system_prompts.md                the system prompts for the two chatbots
 data/
-  README.md                 what each data file is
-output/                     results and figures are written here
+  README.md                 a description of each data file
+output/                     where the results and figures are saved
 ```
 
-## How to reproduce the results
+## How to rerun our analyses
 
-1. Put the data files in `data/` (see `data/README.md`).
-2. Open R with the repository folder as the working directory and run:
+1. Put the data files in `data/`. The files are listed in `data/README.md`.
+2. Open R, set the working directory to this folder, and run:
 
 ```r
 source("analysis/reproduce_all_numbers.R")   # prints every number and saves output/all_numbers.txt
 source("analysis/paper_figures.R")           # saves the figures to output/
 ```
 
-The analysis script needs `dplyr`, `tidyr`, `readr`, and `stringr`. The figure script also needs `ggplot2`, `forcats`, and `patchwork`. Both install what's missing.
+The analysis script uses `dplyr`, `tidyr`, `readr`, and `stringr`. The figure script also uses `ggplot2`, `forcats`, and `patchwork`. Both scripts install any of these that are missing.
 
-Every effect is agreement minus praise. All tests are two-sided with no correction for multiple comparisons, as preregistered. The Gemma ratings were made once, and their outputs are in `data/`, so reproducing the paper does not require re-running `gemma_text_ratings.R` or an API key.
+All effects are the agreement condition minus the praise condition. All tests are two-sided. As preregistered, we did not correct for multiple comparisons.
+
+We only rated the chatbot replies with Gemma once. Its ratings are saved in `data/`, so you do not need to rerun `gemma_text_ratings.R` or have an API key to reproduce the paper.
 
 ## Use of AI tools
 
-Claude (Anthropic) helped write and debug the analysis code and helped draft and edit the manuscript. The authors checked all code and output.
+We used Claude (Anthropic) to help write and debug the analysis code and to help draft and edit the manuscript. We checked all of the code and output ourselves.
 
 ## Contact
 

@@ -1,6 +1,6 @@
 # Chatbot system prompts
 
-Both chatbots ran on GPT-5.4-mini through Vegapunk, embedded in Qualtrics. Qualtrics filled in the participant's conflict type and written description where the bracketed text appears. The two prompts differ only in the middle section, which describes the form of sycophancy. The exact versions with Qualtrics piping are in `agreement_vs_praise_survey.qsf`.
+Both chatbots ran on GPT-5.4-mini. We embedded them in Qualtrics with Vegapunk. For each participant, Qualtrics filled in their conflict type and their written description where the bracketed text is below. The two prompts are the same except for the middle part, which describes the type of sycophancy. The exact versions, with the Qualtrics piped text, are in `agreement_vs_praise_survey.qsf`.
 
 ## Agreement condition
 
