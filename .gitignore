@@ -12,3 +12,6 @@ output/*
 !output/.gitkeep
 
 .DS_Store
+
+# raw exports (never post)
+agreevpra_raw.csv

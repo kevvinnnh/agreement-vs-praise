@@ -11,8 +11,15 @@ Our scripts read these files from this folder.
 | `factcount_person_anchored_allN.csv` | The number of factual claims per reply, averaged for each participant |
 | `per_person_words.csv` | The average number of words in each participant's messages. You only need this file if the transcript columns are removed from `agreevpra.csv`. `reproduce_all_numbers.R` makes it when the transcripts are there. |
 
-## Before we post the data
+## How we de-identified the data
 
-- Remove `ProlificID`, `IPAddress`, `LocationLatitude`, `LocationLongitude`, `RecipientEmail`, `RecipientFirstName`, `RecipientLastName`, and `ExternalReference`.
-- Read through the conflict descriptions and chat transcripts for names, places, or anything else that could identify someone. Either redact those details or remove the transcript columns and post `per_person_words.csv` instead.
-- The script already drops the October 2026 pilot and the survey previews, so it does not matter whether they stay in the file.
+`analysis/make_public_data.py` builds `agreevpra.csv` from the raw Qualtrics export. It keeps the 826 responses from the full study (previews and the October pilot are dropped) and removes:
+
+- Prolific IDs, browser information, and the end and recorded dates
+- All free text: conflict descriptions, chat transcripts, comments, definitions of sycophancy, technical problem descriptions, and "other" write-ins for gender and race
+- The chatbot system prompts, which contain each participant's conflict description
+- Chatbot keys, session IDs, and transcript hashes
+
+Before the transcripts are removed, the script saves the average number of words in each participant's messages to `per_person_words.csv`. Qualtrics did not record IP addresses or locations.
+
+`analysis/strip_gemma_text.R` removes the chatbot reply text from the Gemma files, because the replies often repeat details from participants' conflicts. Only the ratings are posted.
