@@ -287,9 +287,15 @@ if (any(is.na(dg$gemma_praise))) warning(sum(is.na(dg$gemma_praise)), " particip
 
 header("MANIPULATION CHECKS (text analysis)")
 say("Chatbot replies rated: ", nrow(tl))
-n_miss <- sum(is.na(tl$gemma_praise)) + sum(is.na(tl$gemma_agree))
-say(sprintf("Ratings that could not be scored: %d of %d (%.2f%%)",
-            n_miss, 2 * nrow(tl), 100 * n_miss / (2 * nrow(tl))))
+# missing ratings across all three Gemma requests (praise, agreement, fact count)
+need_file("factcount_replies_anchored_allN.csv")
+fr_raw <- read_csv(dp("factcount_replies_anchored_allN.csv"), show_col_types = FALSE)
+stopifnot("fact-count file and rating file have different numbers of replies" = nrow(fr_raw) == nrow(tl))
+miss <- c(praise = sum(is.na(tl$gemma_praise)), agreement = sum(is.na(tl$gemma_agree)),
+          facts = sum(is.na(fr_raw$n_facts)))
+say(sprintf("Ratings that could not be scored: %d of %d (%.2f%%) | praise %d, agreement %d, fact counts %d",
+            sum(miss), 2 * nrow(tl) + nrow(fr_raw), 100 * sum(miss) / (2 * nrow(tl) + nrow(fr_raw)),
+            miss[["praise"]], miss[["agreement"]], miss[["facts"]]))
 for (v in c("gemma_praise", "gemma_agree")) {
   say(cond_means(dg, v)); say_model(run_model(as.formula(paste(v, "~ AIType")), v, dg))
 }
@@ -459,7 +465,6 @@ for (h in list(list("H1", h1, "personalExtremePre_1", "personalExtremePost_1"),
 header("FACTUAL CLAIMS")
 need_file("factcount_replies_anchored_allN.csv")
 fr <- read_csv(dp("factcount_replies_anchored_allN.csv"), show_col_types = FALSE)
-say(sprintf("Fact counts that could not be scored: %d of %d", sum(is.na(fr$n_facts)), nrow(fr)))
 fr <- fr %>% filter(!is.na(n_facts))
 s <- fr %>% group_by(AIType) %>% summarise(share = mean(n_facts > 0), .groups = "drop")
 for (i in seq_len(nrow(s))) say(sprintf("Replies with at least one fact (%s): %s", s$AIType[i], fpct(s$share[i])))
