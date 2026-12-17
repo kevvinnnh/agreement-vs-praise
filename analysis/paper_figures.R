@@ -251,6 +251,8 @@ fig3b <- ggplot(fig3b_data, aes(m, label, color = AIType)) +
 fig3 <- fig3a + fig3b + plot_layout(widths = c(1, 1.6)) + plot_annotation(tag_levels = "A")
 fig3
 save_fig(fig3, "Fig3_how_participants_saw_the_bots", w = 7, h = 3.4)
+# Figure 3 in the paper is panel A on its own
+save_fig(fig3a, "fig3_perceived_sycophancy", w = 3.6, h = 3.6)
 
 # Caption draft:
 # Figure 3. How participants perceived the chatbots. (A) Ratings of how sycophantic the chatbot was;
