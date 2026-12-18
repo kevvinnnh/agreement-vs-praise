@@ -16,14 +16,16 @@ We recruited 780 U.S. adults on Prolific. Each person described a real conflict 
 analysis/
   reproduce_all_numbers.R   reproduces the statistics in the paper and the Supplement, in order
   paper_figures.R           reproduces the figures
-  gemma_text_ratings.R      the code we used to rate the chatbot replies with Gemma 3 27B
+  gemma_validated_prompts.R the code we used to rate the chatbot replies with Gemma 3 27B
 materials/
+  coding_guide.md                  the guide for the two of us who hand-coded replies
   agreement_vs_praise_survey.pdf   every survey question, in order, as participants saw them
   agreement_vs_praise_survey.qsf   our Qualtrics survey file (API keys and phone numbers removed)
   system_prompts.md                the system prompts for the two chatbots
 data/
   README.md                 a description of each data file
 output/                     where the results and figures are saved
+archive/                    our first text-analysis script and its ratings (not used in the paper)
 ```
 
 ## How to rerun our analyses
@@ -40,7 +42,9 @@ The analysis script uses `dplyr`, `tidyr`, `readr`, and `stringr`. The figure sc
 
 All effects are the agreement condition minus the praise condition. All tests are two-sided. As preregistered, we did not correct for multiple comparisons.
 
-We only rated the chatbot replies with Gemma once. Its ratings are saved in `data/`, so you do not need to rerun `gemma_text_ratings.R` or have an API key to reproduce the paper.
+We rated the chatbot replies with Gemma 3 27B using prompts that earlier studies validated against human raters (see the top of `gemma_validated_prompts.R`). The ratings are saved in `data/` without any text, so you do not need to rerun that script or have an API key to reproduce the paper. Rerunning it needs the chat transcripts, which we do not post.
+
+`archive/` has our first text-analysis script, which used a rating scale we wrote ourselves, and its ratings. We replaced it with the validated prompts and do not use it in the paper.
 
 ## Use of AI tools
 

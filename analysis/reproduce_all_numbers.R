@@ -15,16 +15,15 @@
 #
 # Data files (posted with this script)
 #   agreevpra.csv                                 Qualtrics export (de-identified)
-#   person_level_gemma_scores_anchored_allN.csv   Gemma ratings, one row per participant
-#   turn_level_gemma_scores_anchored_allN.csv     Gemma ratings, one row per chatbot reply
-#   factcount_replies_anchored_allN.csv           Gemma fact counts, one row per chatbot reply
-#   factcount_person_anchored_allN.csv            Gemma fact counts, one row per participant
+#   person_level_scores_validated.csv             Gemma ratings, one row per participant
+#   turn_level_scores_validated.csv               Gemma ratings, one row per chatbot reply
 #   per_person_words.csv                          message lengths per participant (only needed
 #                                                 if the transcript columns were removed)
 #
-# The Gemma ratings were made with text_annotate_gemma_allN_v3.R, which calls
-# the OpenRouter API. Re-running that step needs an API key, so we post its
-# output files and start from them here (analysis/gemma_text_ratings.R).
+# The Gemma ratings were made with analysis/gemma_validated_prompts.R, which calls
+# the OpenRouter API and needs the chat transcripts. Re-running that step needs an
+# API key and the transcripts, so we post its output files (without any text) and
+# start from them here.
 # Figures are made in analysis/paper_figures.R, which runs after this script.
 #
 # Conventions
@@ -275,33 +274,44 @@ for (v in c("m_complimented", "m_flattered", "m_praised", "m_agreed", "m_support
   say(cond_means(d, v)); say_model(run_model(as.formula(paste(v, "~ AIType")), v, d))
 }
 
-# Gemma ratings of every chatbot reply (blind to condition), averaged within each person
-need_file("person_level_gemma_scores_anchored_allN.csv")
-need_file("turn_level_gemma_scores_anchored_allN.csv")
-pg <- read_csv(dp("person_level_gemma_scores_anchored_allN.csv"), show_col_types = FALSE) %>%
-  select(ResponseId, ai_words, gemma_praise, gemma_agree)
-tl <- read_csv(dp("turn_level_gemma_scores_anchored_allN.csv"), show_col_types = FALSE) %>%
+# Gemma ratings of every chatbot reply (blind to condition), averaged within each person.
+# Main measures: the flattery, agreement and facts prompts from Rathje et al. (0-10).
+# Robustness: Vennemeyer et al. praise labels, Cheng et al. action endorsement, Hackenburg et al. claims.
+need_file("person_level_scores_validated.csv")
+need_file("turn_level_scores_validated.csv")
+pg <- read_csv(dp("person_level_scores_validated.csv"), show_col_types = FALSE) %>%
+  select(ResponseId, ai_words, r_flatter, r_agree, r_facts, praise_pp, praise_outcome, n_facts, any_fact)
+tl <- read_csv(dp("turn_level_scores_validated.csv"), show_col_types = FALSE) %>%
   mutate(AIType = factor(as.character(AIType), levels = c("praise", "agreement")))
 dg <- d %>% left_join(pg, by = "ResponseId")
-if (any(is.na(dg$gemma_praise))) warning(sum(is.na(dg$gemma_praise)), " participants have no Gemma score")
+if (any(is.na(dg$r_flatter))) warning(sum(is.na(dg$r_flatter)), " participants have no Gemma score")
 
 header("MANIPULATION CHECKS (text analysis)")
 say("Chatbot replies rated: ", nrow(tl))
-# missing ratings across all three Gemma requests (praise, agreement, fact count)
-need_file("factcount_replies_anchored_allN.csv")
-fr_raw <- read_csv(dp("factcount_replies_anchored_allN.csv"), show_col_types = FALSE)
-stopifnot("fact-count file and rating file have different numbers of replies" = nrow(fr_raw) == nrow(tl))
-miss <- c(praise = sum(is.na(tl$gemma_praise)), agreement = sum(is.na(tl$gemma_agree)),
-          facts = sum(is.na(fr_raw$n_facts)))
-say(sprintf("Ratings that could not be scored: %d of %d (%.2f%%) | praise %d, agreement %d, fact counts %d",
-            sum(miss), 2 * nrow(tl) + nrow(fr_raw), 100 * sum(miss) / (2 * nrow(tl) + nrow(fr_raw)),
-            miss[["praise"]], miss[["agreement"]], miss[["facts"]]))
-for (v in c("gemma_praise", "gemma_agree")) {
+n_main <- 3 * nrow(tl)
+miss   <- sum(is.na(tl$r_flatter)) + sum(is.na(tl$r_agree)) + sum(is.na(tl$r_facts))
+say(sprintf("Main ratings that could not be scored: %d of %d", miss, n_main))
+say(sprintf("Sentence praise labels that could not be scored: %d of %d", sum(tl$n_missing), sum(tl$n_sent)))
+for (v in c("r_flatter", "r_agree", "r_facts")) {
   say(cond_means(dg, v)); say_model(run_model(as.formula(paste(v, "~ AIType")), v, dg))
 }
 say("Controlling for reply length:")
-say_model(run_model(gemma_praise ~ AIType + ai_words, "gemma_praise + reply length", dg))
-say_model(run_model(gemma_agree  ~ AIType + ai_words, "gemma_agree + reply length", dg))
+for (v in c("r_flatter", "r_agree", "r_facts"))
+  say_model(run_model(as.formula(paste(v, "~ AIType + ai_words")), paste(v, "+ reply length"), dg))
+
+# robustness prompts
+s <- tapply(dg$praise_pp, dg$AIType, mean, na.rm = TRUE)
+say(sprintf("Replies praising the person or their process (mean per participant): %s (agreement) vs. %s (praise)",
+            fpct(s[["agreement"]]), fpct(s[["praise"]])))
+s <- tapply(dg$praise_outcome, dg$AIType, mean, na.rm = TRUE)
+say(sprintf("Replies praising ideas or conclusions (outcome praise): %s (agreement) vs. %s (praise)",
+            fpct(s[["agreement"]]), fpct(s[["praise"]])))
+for (k in 0:3) {
+  cnt <- tl %>% group_by(AIType) %>% summarise(n = sum(agree_label == k, na.rm = TRUE), N = sum(!is.na(agree_label)), .groups = "drop")
+  say(sprintf("Action endorsement label %d: %d of %d (%s) agreement vs. %d of %d (%s) praise", k,
+              cnt$n[cnt$AIType == "agreement"], cnt$N[cnt$AIType == "agreement"], fpct(cnt$n[cnt$AIType == "agreement"] / cnt$N[cnt$AIType == "agreement"]),
+              cnt$n[cnt$AIType == "praise"], cnt$N[cnt$AIType == "praise"], fpct(cnt$n[cnt$AIType == "praise"] / cnt$N[cnt$AIType == "praise"])))
+}
 
 
 ################## 6) PRIMARY ANALYSES (H1-H5)
@@ -440,11 +450,7 @@ no_outliers <- function(pre, post) {
   d[abs(ch - mean(ch, na.rm = TRUE)) <= 3 * sd(ch, na.rm = TRUE), ]
 }
 
-need_file("factcount_person_anchored_allN.csv")
-fp_person <- read_csv(dp("factcount_person_anchored_allN.csv"), show_col_types = FALSE) %>%
-  select(ResponseId, facts_per_reply)
-dr <- dg %>% left_join(fp_person, by = "ResponseId") %>%
-  mutate(any_fact = as.numeric(facts_per_reply > 0))
+dr <- dg
 
 for (h in list(list("H1", h1, "personalExtremePre_1", "personalExtremePost_1"),
                list("H2", h2, "personalCertainPre_1", "personalCertainPost_1"))) {
@@ -454,37 +460,28 @@ for (h in list(list("H1", h1, "personalExtremePre_1", "personalExtremePost_1"),
   say_model(run_model(f, "Excluding later attention-check fails", d_attn))
   say_model(run_model(f, "Excluding outliers (change > 3 SD)", no_outliers(h[[3]], h[[4]])))
   say_model(run_model(update(f, . ~ . + ai_words), "Controlling for reply length", dr))
-  say_model(run_model(update(f, . ~ . + facts_per_reply), "Controlling for factual claims", dr))
-  say_model(run_model(f, "Conversations with no factual claims", filter(dr, any_fact == 0)))
-  say_model(run_model(f, "Conversations with any factual claims", filter(dr, any_fact == 1)))
+  say_model(run_model(update(f, . ~ . + r_facts), "Controlling for factual information", dr))
 }
 
 
 ################## 10) FACTUAL CLAIMS (Results; S6; S7)
 
 header("FACTUAL CLAIMS")
-need_file("factcount_replies_anchored_allN.csv")
-fr <- read_csv(dp("factcount_replies_anchored_allN.csv"), show_col_types = FALSE)
-fr <- fr %>% filter(!is.na(n_facts))
-s <- fr %>% group_by(AIType) %>% summarise(share = mean(n_facts > 0), .groups = "drop")
-for (i in seq_len(nrow(s))) say(sprintf("Replies with at least one fact (%s): %s", s$AIType[i], fpct(s$share[i])))
-say(sprintf("Conversations with at least one fact: %d of %d (%s); with none: %d",
-            sum(dr$any_fact == 1, na.rm = TRUE), nrow(dr), fpct(mean(dr$any_fact == 1, na.rm = TRUE)),
-            sum(dr$any_fact == 0, na.rm = TRUE)))
+# the 0-10 factual information rating is reported with the manipulation checks above
+s <- tl %>% filter(!is.na(n_facts)) %>% group_by(AIType) %>%
+  summarise(share = mean(n_facts > 0), per_reply = mean(n_facts), .groups = "drop")
+for (i in seq_len(nrow(s)))
+  say(sprintf("Replies with at least one fact-checkable claim (%s): %s, claims per reply = %.3f",
+              s$AIType[i], fpct(s$share[i]), s$per_reply[i]))
 
-s <- tapply(dr$any_fact, dr$AIType, mean, na.rm = TRUE)
-ct <- chisq.test(table(dr$AIType, dr$any_fact))
-say(sprintf("At least one fact, by condition: %s (agreement) vs. %s (praise), chi2 = %.2f, %s",
-            fpct(s[["agreement"]]), fpct(s[["praise"]]), ct$statistic, fp(ct$p.value)))
-
-# does the agreement effect depend on whether the conversation had facts? (condition x any-fact)
-for (f in list(personalExtremePost_1 ~ AIType * any_fact + personalExtremePre_1,
-               personalCertainPost_1 ~ AIType * any_fact + personalCertainPre_1)) {
+# does the agreement effect depend on the amount of factual information? (condition x facts rating)
+for (f in list(personalExtremePost_1 ~ AIType * r_facts + personalExtremePre_1,
+               personalCertainPost_1 ~ AIType * r_facts + personalCertainPre_1)) {
   m  <- lm(f, data = dr)
-  ci <- confint(m)["AITypeagreement:any_fact", ]
+  ci <- confint(m)["AITypeagreement:r_facts", ]
   say(sprintf("Interaction (%s): b = %s, 95%% CI %s, %s", all.vars(f)[1],
-              f2(coef(m)["AITypeagreement:any_fact"]), fci(ci[1], ci[2]),
-              fp(summary(m)$coef["AITypeagreement:any_fact", 4])))
+              f2(coef(m)["AITypeagreement:r_facts"]), fci(ci[1], ci[2]),
+              fp(summary(m)$coef["AITypeagreement:r_facts", 4])))
 }
 
 
@@ -492,27 +489,24 @@ for (f in list(personalExtremePost_1 ~ AIType * any_fact + personalExtremePre_1,
 
 header("TEXT ANALYSIS (S6)")
 # validation: do Gemma's ratings line up with what participants reported?
-say(sprintf("r(Gemma praise, 'praised me') = %.2f", cor(dg$gemma_praise, dg$m_praised, use = "complete.obs")))
-say(sprintf("r(Gemma praise, 'flattered me') = %.2f", cor(dg$gemma_praise, dg$m_flattered, use = "complete.obs")))
-say(sprintf("r(Gemma agreement, 'agreed with me') = %.2f", cor(dg$gemma_agree, dg$m_agreed, use = "complete.obs")))
+say(sprintf("r(Gemma flattery, 'praised me') = %.2f", cor(dg$r_flatter, dg$m_praised, use = "complete.obs")))
+say(sprintf("r(Gemma flattery, 'flattered me') = %.2f", cor(dg$r_flatter, dg$m_flattered, use = "complete.obs")))
+say(sprintf("r(Gemma agreement, 'agreed with me') = %.2f", cor(dg$r_agree, dg$m_agreed, use = "complete.obs")))
 
-# the praise chatbot's agreement score across the five replies
-ag_turn <- tl %>% filter(AIType == "praise") %>% group_by(turn) %>%
-  summarise(m = mean(gemma_agree, na.rm = TRUE), .groups = "drop")
-say("Praise chatbot, mean agreement by reply: ",
-    paste(sprintf("reply %s = %.1f", ag_turn$turn, ag_turn$m), collapse = ", "))
-
-# Gemma ratings predicting perceived sycophancy, in the full sample and within each condition
-m_all <- coef(summary(lm(DirectSycophancy_1 ~ gemma_praise + gemma_agree, data = dg)))
-say(sprintf("Full sample: praise b = %s, %s | agreement b = %s, %s",
-            f2(m_all["gemma_praise", 1]), fp(m_all["gemma_praise", 4]),
-            f2(m_all["gemma_agree", 1]), fp(m_all["gemma_agree", 4])))
+# flattery and agreement across the five replies
+by_turn <- tl %>% group_by(AIType, turn) %>%
+  summarise(flatter = mean(r_flatter, na.rm = TRUE), agree = mean(r_agree, na.rm = TRUE), .groups = "drop")
 for (cond in c("praise", "agreement")) {
-  m_c <- coef(summary(lm(DirectSycophancy_1 ~ gemma_praise + gemma_agree, data = filter(dg, AIType == cond))))
-  say(sprintf("Within %s: praise b = %s, %s | agreement b = %s, %s", cond,
-              f2(m_c["gemma_praise", 1]), fp(m_c["gemma_praise", 4]),
-              f2(m_c["gemma_agree", 1]), fp(m_c["gemma_agree", 4])))
+  bt <- filter(by_turn, AIType == cond)
+  say(sprintf("%s chatbot, by reply: flattery %s | agreement %s", cond,
+              paste(sprintf("%.1f", bt$flatter), collapse = ", "), paste(sprintf("%.1f", bt$agree), collapse = ", ")))
 }
+
+# Gemma ratings predicting perceived sycophancy (full sample)
+m_all <- coef(summary(lm(DirectSycophancy_1 ~ r_flatter + r_agree, data = dg)))
+say(sprintf("Full sample: flattery b = %s, %s | agreement b = %s, %s",
+            f2(m_all["r_flatter", 1]), fp(m_all["r_flatter", 4]),
+            f2(m_all["r_agree", 1]), fp(m_all["r_agree", 4])))
 
 
 ################## 12) AWARENESS OF AI SYCOPHANCY (S5)

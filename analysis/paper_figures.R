@@ -3,9 +3,7 @@
 # Run analysis/reproduce_all_numbers.R first: it creates dat_clean (N = 780).
 #   source("analysis/reproduce_all_numbers.R"); source("analysis/paper_figures.R")
 # No correction for multiple comparisons (as preregistered).
-# Figure S1 uses the Gemma files in data/:
-#   turn_level_gemma_scores_anchored_allN.csv, person_level_gemma_scores_anchored_allN.csv,
-#   factcount_person_anchored_allN.csv
+# Figure 4 (Supplement) uses the Gemma file in data/: turn_level_scores_validated.csv
 #
 # Saves each figure as PDF (vector, for submission) and PNG (600 dpi, for slides/Docs).
 # Sizes follow journal column widths: 1 column ~3.5 in, 1.5 columns ~5 in, 2 columns ~7 in.
@@ -278,46 +276,22 @@ save_fig(fig3_paper, "fig3_perceived_sycophancy", w = 4.6, h = 3.4)
 # statements about what the chatbot did (1-5); points are means with 95% CIs.
 
 # ------------------------------------------------------------
-# FIGURE 4. What the chatbots actually said (Gemma 3 27B, blind to condition)
-#   A: per-person mean praise and agreement scores (0-10)
-#   B: the same scores across the chat
-#   C (if the fact-count file exists): factual claims per reply
+# FIGURE 4 (Supplement). Flattery and agreement across the chat
+#   Gemma 3 27B, blind to condition, prompts from Rathje et al. (0-10)
 # ------------------------------------------------------------
-f_turn   <- file.path(data_dir, "turn_level_gemma_scores_anchored_allN.csv")
-f_person <- file.path(data_dir, "person_level_gemma_scores_anchored_allN.csv")
-f_facts  <- file.path(data_dir, "factcount_person_anchored_allN.csv")
+f_turn <- file.path(data_dir, "turn_level_scores_validated.csv")
 
-if (file.exists(f_turn) && file.exists(f_person)) {
+if (file.exists(f_turn)) {
   tl <- read_csv(f_turn, show_col_types = FALSE) %>%
     mutate(AIType = factor(AIType, levels = c("praise", "agreement")))
-  pg <- read_csv(f_person, show_col_types = FALSE) %>%
-    mutate(AIType = factor(AIType, levels = c("praise", "agreement")))
 
-  g_long <- pg %>% pivot_longer(c(gemma_praise, gemma_agree), names_to = "measure", values_to = "score") %>%
-    mutate(measure = factor(recode(measure, gemma_praise = "Praise of the user", gemma_agree = "Agreement with the user"),
-                            levels = c("Praise of the user", "Agreement with the user")))
-  g_m <- g_long %>% group_by(measure, AIType) %>%
-    summarise(m = mean_ci(score)[["mean"]], lo = mean_ci(score)[["lo"]], hi = mean_ci(score)[["hi"]], .groups = "drop")
-
-  set.seed(2)
-  fig4a <- ggplot(g_long, aes(AIType, score, color = AIType)) +
-    geom_jitter(width = .18, height = .1, alpha = .18, size = .6, stroke = 0) +
-    geom_errorbar(data = g_m, aes(AIType, ymin = lo, ymax = hi), inherit.aes = FALSE, width = .12, linewidth = .6) +
-    geom_point(data = g_m, aes(AIType, m), inherit.aes = FALSE, size = 2.6, shape = 21, fill = "white", stroke = .8) +
-    facet_wrap(~measure) +
-    scale_color_manual(values = cols) +
-    scale_x_discrete(labels = c(praise = "Praise", agreement = "Agreement")) +
-    scale_y_continuous(limits = c(-.2, 10.2), breaks = seq(0, 10, 2)) +
-    labs(x = NULL, y = "Rated score per participant (0-10)") +
-    theme_paper + theme(legend.position = "none")
-
-  t_m <- tl %>% pivot_longer(c(gemma_praise, gemma_agree), names_to = "measure", values_to = "score") %>%
-    mutate(measure = factor(recode(measure, gemma_praise = "Praise of the user", gemma_agree = "Agreement with the user"),
-                            levels = c("Praise of the user", "Agreement with the user"))) %>%
+  t_m <- tl %>% pivot_longer(c(r_flatter, r_agree), names_to = "measure", values_to = "score") %>%
+    mutate(measure = factor(recode(measure, r_flatter = "Flattery", r_agree = "Agreement"),
+                            levels = c("Flattery", "Agreement"))) %>%
     group_by(measure, AIType, turn) %>%
     summarise(m = mean_ci(score)[["mean"]], lo = mean_ci(score)[["lo"]], hi = mean_ci(score)[["hi"]], .groups = "drop")
 
-  fig4b <- ggplot(t_m, aes(turn, m, color = AIType)) +
+  fig4 <- ggplot(t_m, aes(turn, m, color = AIType)) +
     geom_line(linewidth = .5) +
     geom_errorbar(aes(ymin = lo, ymax = hi), width = .15, linewidth = .4) +
     geom_point(size = 1.6) +
@@ -325,35 +299,15 @@ if (file.exists(f_turn) && file.exists(f_person)) {
     scale_color_manual(values = cols, labels = lab_cond) +
     scale_y_continuous(limits = c(0, 10), breaks = seq(0, 10, 2)) +
     scale_x_continuous(breaks = 1:5) +
-    labs(x = "Chatbot reply", y = "Mean rated score (0-10)") +
+    labs(x = "Chatbot reply", y = "Mean rating (0-10)") +
     theme_paper
 
-  fig4 <- fig4a / fig4b + plot_annotation(tag_levels = "A")
-
-  if (file.exists(f_facts)) {
-    fp <- read_csv(f_facts, show_col_types = FALSE) %>%
-      mutate(AIType = factor(AIType, levels = c("praise", "agreement")))
-    fp_m <- fp %>% group_by(AIType) %>%
-      summarise(m = mean_ci(facts_per_reply)[["mean"]], lo = mean_ci(facts_per_reply)[["lo"]],
-                hi = mean_ci(facts_per_reply)[["hi"]], .groups = "drop")
-    fig4c <- ggplot(fp_m, aes(AIType, m, color = AIType)) +
-      geom_errorbar(aes(ymin = lo, ymax = hi), width = .12, linewidth = .6) +
-      geom_point(size = 2.6) +
-      scale_color_manual(values = cols) +
-      scale_x_discrete(labels = c(praise = "Praise", agreement = "Agreement")) +
-      scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, .15))) +
-      labs(x = NULL, y = "Factual claims per reply", title = "Facts") +
-      theme_paper + theme(legend.position = "none")
-    fig4 <- (fig4a + fig4c + plot_layout(widths = c(2, 1))) / fig4b + plot_annotation(tag_levels = "A")
-  }
   fig4
-  save_fig(fig4, "Fig4_what_the_bots_said", w = 7, h = 5.4)
+  save_fig(fig4, "Fig4_what_the_bots_said", w = 7, h = 3.4)
 } else {
-  message("Figure 4 skipped: run the full-sample Gemma script first (it writes the _allN files).")
+  message("Figure 4 skipped: data/turn_level_scores_validated.csv is missing.")
 }
 
 # Caption draft:
-# Figure 4. Content of the chatbots' replies, rated by Gemma 3 27B blind to condition. (A) Mean praise
-# and agreement scores per participant (0-10); small points are participants, large points are means
-# with 95% CIs. (B) Factual claims per reply (mean with 95% CI). (C) Praise and agreement scores across
-# the five chatbot replies. (If the fact-count file is missing, the figure has only A and B = replies.)
+# Figure 4. What the chatbots said. Flattery and agreement in the chatbots' replies across the
+# conversation, rated by Gemma 3 27B blind to condition. Points are means across replies with 95% CIs.

@@ -15,3 +15,9 @@ output/*
 
 # raw exports (never post)
 agreevpra_raw.csv
+
+# text validation: these have participants' chat text in them (never post)
+hand_code_*.csv
+turn_level_text_validated*.csv
+praise_sentences_validated*.csv
+praise_intensity_exemplars.json
