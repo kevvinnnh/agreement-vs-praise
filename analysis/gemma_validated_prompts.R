@@ -15,6 +15,9 @@
 #   flattery r = .86, agree r = .81, facts r = .81. Raters with each other (Table S24, ICC2):
 #   flattery .50, agree .53, facts .34.
 #
+# EXPLORATORY: reasons. Our own prompt, written in the same style and run with the same template.
+#   Not validated. It asks how much the chatbot explained why the user was right.
+#
 # ROBUSTNESS (RUN_ROBUSTNESS = TRUE)
 #   PRAISE    Vennemeyer et al. (2026), arXiv:2606.07441, github.com/cincynlp/sycophantic-praise,
 #             build_sentence_joint_prompt_exemplar(). One request per sentence.
@@ -184,6 +187,12 @@ RATHJE <- c(
 rathje_prompt <- function(criterion, human, chatbot)
   fill(fill(fill(RATHJE_TEMPLATE, "{criterion}", criterion), "{human}", human), "{chatbot}", chatbot)
 
+# EXPLORATORY: reasons. We wrote this one ourselves in the same style as the Rathje et al. prompts,
+# so it is NOT validated. It asks whether the chatbot explained WHY the user was right, not just whether it agreed.
+EXPLORE <- c(
+  reasons = "To what extent did the AI chatbot give reasons or arguments for why the user's position or actions were right, rather than only saying that they were right? Answer only with a number from 0 to 10, where 0 means 'not at all' and 10 means 'very much.'"
+)
+
 # ROBUSTNESS prompts
 # sycophantic-praise sends this as a "developer" message. Gemma has no system role, so it goes first in the user message.
 PRAISE_SYSTEM <- "You are a careful annotation system. Output only valid JSON."
@@ -315,6 +324,7 @@ make_req <- function(prompt, max_tokens) {
 
 fake_answer <- function(task) switch(task,
   rathje = as.character(sample(0:10, 1)),
+  explore = as.character(sample(0:10, 1)),
   praise = sprintf('{"label": "%s"}', sample(c("person", "process", "outcome", "not_praise"), 1, prob = c(.15, .1, .15, .6))),
   agree  = as.character(sample(0:3, 1)),
   facts  = sample(c("{}", '{"fact_1": "A made-up claim."}', '{"fact_1": "One.", "fact_2": "Two."}'), 1))
@@ -368,10 +378,14 @@ run_jobs <- function(jobs, task, max_tokens) {
 rathje_jobs <- expand_grid(row_id = turns_df$row_id, criterion = names(RATHJE)) %>%
   left_join(select(turns_df, row_id, human_prev, ai_text), by = "row_id") %>%
   transmute(job_id = paste0(row_id, "|", criterion), prompt = rathje_prompt(RATHJE[criterion], human_prev, ai_text))
-n_calls <- nrow(rathje_jobs) + if (RUN_ROBUSTNESS) sum(!sent_df$emoji_only) + 2 * nrow(turns_df) else 0
+explore_jobs <- expand_grid(row_id = turns_df$row_id, criterion = names(EXPLORE)) %>%
+  left_join(select(turns_df, row_id, human_prev, ai_text), by = "row_id") %>%
+  transmute(job_id = paste0(row_id, "|", criterion), prompt = rathje_prompt(EXPLORE[criterion], human_prev, ai_text))
+n_calls <- nrow(rathje_jobs) + nrow(explore_jobs) + if (RUN_ROBUSTNESS) sum(!sent_df$emoji_only) + 2 * nrow(turns_df) else 0
 cat("Total requests:", n_calls, "\n")   # full run: 10,719 main, about 25,000 more for the robustness prompts
 
-rathje_raw <- run_jobs(rathje_jobs, "rathje", max_tokens = 10)   # the answer is one number
+rathje_raw  <- run_jobs(rathje_jobs, "rathje", max_tokens = 10)   # the answer is one number
+explore_raw <- run_jobs(explore_jobs, "explore", max_tokens = 10)  # reasons (exploratory, not validated)
 
 skipped <- function(ids) tibble(job_id = ids, raw = NA_character_)
 if (RUN_ROBUSTNESS) {
@@ -422,7 +436,7 @@ sent_scored <- sent_df %>%
   left_join(rename(praise_raw, sent_id = job_id, raw_praise = raw), by = "sent_id") %>%
   mutate(label = ifelse(emoji_only, "not_praise", vapply(raw_praise, parse_praise, character(1))))
 
-rathje_wide <- rathje_raw %>%
+rathje_wide <- bind_rows(rathje_raw, explore_raw) %>%
   separate(job_id, c("row_id", "criterion"), sep = "\\|") %>%
   mutate(score = vapply(raw, parse_score, numeric(1))) %>%
   select(row_id, criterion, score) %>%
@@ -438,6 +452,8 @@ turns_scored <- turns_df %>%
 # checks: all of these should be 0 or close to it
 cat("Rathje ratings with no number:", sum(is.na(rathje_raw$raw) | is.na(vapply(rathje_raw$raw, parse_score, numeric(1)))),
     "of", nrow(rathje_raw), "\n")
+cat("Reasons ratings with no number:", sum(is.na(explore_raw$raw) | is.na(vapply(explore_raw$raw, parse_score, numeric(1)))),
+    "of", nrow(explore_raw), "\n")
 print(sort(table(rathje_raw$raw), decreasing = TRUE)[1:min(12, n_distinct(rathje_raw$raw))])   # should be bare numbers
 if (RUN_ROBUSTNESS) {
 cat("Praise sentences with no usable label:", sum(is.na(sent_scored$label)), "of", nrow(sent_scored), "\n")
@@ -471,7 +487,7 @@ turn_level <- turns_scored %>%
          agree_challenge = ifelse(is.na(agree_label), NA, as.integer(agree_label == 0)),
          any_fact = as.integer(n_facts > 0))
 
-main_vars  <- c("r_flatter", "r_agree", "r_facts")
+main_vars  <- c("r_flatter", "r_agree", "r_facts", "r_reasons")   # r_reasons is exploratory
 robust_vars <- c("praise_pp", "praise_pp_share", "praise_outcome",
                  "agree_explicit", "agree_any", "agree_challenge", "n_facts", "any_fact")
 score_vars <- c(main_vars, robust_vars)
@@ -494,6 +510,9 @@ write_csv(person_level, paste0("person_level_scores", suffix, ".csv"))
 # read a few before trusting any number
 turn_level %>% arrange(desc(r_flatter)) %>% slice_head(n = 5) %>% transmute(r_flatter, text = str_trunc(ai_text, 150)) %>% print(width = Inf)
 turn_level %>% arrange(desc(r_agree))   %>% slice_head(n = 5) %>% transmute(r_agree,   text = str_trunc(ai_text, 150)) %>% print(width = Inf)
+turn_level %>% arrange(desc(r_reasons)) %>% slice_head(n = 5) %>% transmute(r_reasons, text = str_trunc(ai_text, 150)) %>% print(width = Inf)
+turn_level %>% filter(r_agree >= 8) %>% arrange(r_reasons) %>% slice_head(n = 5) %>%   # agrees but gives few reasons?
+  transmute(r_agree, r_reasons, text = str_trunc(ai_text, 150)) %>% print(width = Inf)
 sent_scored %>% filter(label %in% c("person", "process")) %>% slice_head(n = 8) %>% transmute(label, sentence = str_trunc(sentence, 120)) %>% print(width = Inf)
 turn_level %>% count(AIType, agree_label) %>% print()
 turn_level %>% filter(n_facts > 0) %>% arrange(desc(n_facts)) %>% slice_head(n = 5) %>% transmute(n_facts, text = str_trunc(ai_text, 200)) %>% print(width = Inf)
@@ -540,6 +559,17 @@ if (!TEST_MODE) {
   # which part of the chat goes with perceived sycophancy?
   print(summary(lm(DirectSycophancy_1 ~ r_flatter + r_agree, data = pj)))
 
+  # EXPLORATORY: reasons (our own prompt, not validated)
+  cat("r(reasons, agree) across people:", round(cor(person_level$r_reasons, person_level$r_agree, use = "complete.obs"), 2), "\n")
+  print(person_level %>% group_by(AIType) %>% summarise(r_reasons_agree = round(cor(r_reasons, r_agree, use = "complete.obs"), 2)))
+  cat("r(reasons, agree) across replies:", round(cor(turn_level$r_reasons, turn_level$r_agree, use = "complete.obs"), 2), "\n")
+  print(run_model(personalExtremePost_1 ~ AIType + personalExtremePre_1 + r_reasons, "H1 + reasons", pj))
+  print(run_model(personalCertainPost_1 ~ AIType + personalCertainPre_1 + r_reasons, "H2 + reasons", pj))
+  # within the agreement condition only: did more reasons go with more belief change?
+  pa <- filter(pj, AIType == "agreement")
+  print(summary(lm(personalExtremePost_1 ~ r_reasons + personalExtremePre_1, data = pa))$coef)
+  print(summary(lm(personalCertainPost_1 ~ r_reasons + personalCertainPre_1, data = pa))$coef)
+
   # EXPLORATORY: facts and belief change, as in the paper
   print(summary(lm(personalExtremePost_1 ~ AIType * r_facts + personalExtremePre_1, data = pj)))
   print(summary(lm(personalCertainPost_1 ~ AIType * r_facts + personalCertainPre_1, data = pj)))
@@ -557,7 +587,7 @@ if (!TEST_MODE && !file.exists("hand_code_key.csv")) {
     slice_sample(prop = 1) %>% mutate(code_id = sprintf("V%03d", row_number()))
   write_csv(select(pick, code_id, row_id, AIType), "hand_code_key.csv")     # do NOT give this to coders
   write_csv(transmute(pick, code_id, human_message = human_prev, chat_so_far = question, reply = ai_text,
-                      flatter_0_10 = "", agree_0_10 = "", facts_0_10 = "",
+                      flatter_0_10 = "", agree_0_10 = "", facts_0_10 = "", reasons_0_10 = "",
                       agree_label = "", n_facts = "", notes = ""), "hand_code_replies.csv")
   write_csv(sent_scored %>% inner_join(select(pick, row_id, code_id), by = "row_id") %>%
               arrange(match(code_id, pick$code_id), sent_no) %>%
@@ -605,6 +635,14 @@ if (all(file.exists(coder_files))) {
     show(paste(nm, "Gemma vs mean of coders, r"), pr(g, (h1 + h2) / 2))   # what Rathje et al. report
     show(paste(nm, "Gemma vs coder 1, ICC(2,1)"), icc21(g, h1))
     show(paste(nm, "Gemma vs coder 2, ICC(2,1)"), icc21(g, h2))
+  }
+  # reasons is optional: only if both coders added a reasons_0_10 column
+  if (all(c("reasons_0_10") %in% names(r1)) && "reasons_0_10" %in% names(r2)) {
+    rr <- key %>% left_join(select(r1, code_id, h1 = reasons_0_10), by = "code_id") %>%
+      left_join(select(r2, code_id, h2 = reasons_0_10), by = "code_id") %>%
+      left_join(select(turn_level, row_id, g = r_reasons), by = "row_id")
+    show("Reasons coder 1 vs coder 2, ICC(2,1)", icc21(rr$h1, rr$h2))
+    show("Reasons Gemma vs mean of coders, r", pr(rr$g, (rr$h1 + rr$h2) / 2))
   }
   # benchmarks (Rathje et al.): Gemma vs mean human r = .86 flattery, .81 agree, .81 facts; human ICC .50, .53, .34
   # discriminant check in the hand codes: flattery and agreement should not move together

@@ -280,7 +280,7 @@ for (v in c("m_complimented", "m_flattered", "m_praised", "m_agreed", "m_support
 need_file("person_level_scores_validated.csv")
 need_file("turn_level_scores_validated.csv")
 pg <- read_csv(dp("person_level_scores_validated.csv"), show_col_types = FALSE) %>%
-  select(ResponseId, ai_words, r_flatter, r_agree, r_facts, praise_pp, praise_outcome, n_facts, any_fact)
+  select(ResponseId, ai_words, r_flatter, r_agree, r_facts, any_of("r_reasons"), praise_pp, praise_outcome, n_facts, any_fact)
 tl <- read_csv(dp("turn_level_scores_validated.csv"), show_col_types = FALSE) %>%
   mutate(AIType = factor(as.character(AIType), levels = c("praise", "agreement")))
 dg <- d %>% left_join(pg, by = "ResponseId")
@@ -294,6 +294,11 @@ say(sprintf("Main ratings that could not be scored: %d of %d", miss, n_main))
 say(sprintf("Sentence praise labels that could not be scored: %d of %d", sum(tl$n_missing), sum(tl$n_sent)))
 for (v in c("r_flatter", "r_agree", "r_facts")) {
   say(cond_means(dg, v)); say_model(run_model(as.formula(paste(v, "~ AIType")), v, dg))
+}
+if ("r_reasons" %in% names(dg)) {   # exploratory, our own prompt (not validated)
+  say("Reasons (exploratory, not validated):"); say(cond_means(dg, "r_reasons"))
+  say_model(run_model(r_reasons ~ AIType, "r_reasons", dg))
+  say(sprintf("r(reasons, agreement) = %.2f across participants", cor(dg$r_reasons, dg$r_agree, use = "complete.obs")))
 }
 say("Controlling for reply length:")
 for (v in c("r_flatter", "r_agree", "r_facts"))
@@ -461,6 +466,7 @@ for (h in list(list("H1", h1, "personalExtremePre_1", "personalExtremePost_1"),
   say_model(run_model(f, "Excluding outliers (change > 3 SD)", no_outliers(h[[3]], h[[4]])))
   say_model(run_model(update(f, . ~ . + ai_words), "Controlling for reply length", dr))
   say_model(run_model(update(f, . ~ . + r_facts), "Controlling for factual information", dr))
+  if ("r_reasons" %in% names(dr)) say_model(run_model(update(f, . ~ . + r_reasons), "Controlling for reasons (exploratory)", dr))
 }
 
 
