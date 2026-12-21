@@ -227,9 +227,11 @@ header("PARTICIPANTS")
 say("N = ", nrow(d), " (praise ", sum(d$AIType == "praise"), ", agreement ", sum(d$AIType == "agreement"), ")")
 
 # the last participants came from a U.S.-only top-up study opened on Nov 6 (about 8:30 am PT)
-start_time <- as.POSIXct(d$StartDate, tz = "America/Los_Angeles")
-say("Recruited through the top-up study (started after Nov 6, 8:00 am PT): ",
-    sum(start_time >= as.POSIXct("2026-11-06 08:00", tz = "America/Los_Angeles"), na.rm = TRUE))
+# (30 completed the top-up study; 1 of them was excluded, so 29 are in the final sample)
+topup_cut <- as.POSIXct("2026-11-06 08:00", tz = "America/Los_Angeles")
+topup_all <- as.POSIXct(dat$StartDate, tz = "America/Los_Angeles") >= topup_cut
+say("Top-up study (started after Nov 6, 8:00 am PT): ", sum(topup_all, na.rm = TRUE),
+    " completed the survey, ", sum(topup_all & !dat$exclude, na.rm = TRUE), " in the final sample")
 
 # median time spent in the Qualtrics survey (Prolific's dashboard measures time differently)
 dur <- median(as.numeric(d$`Duration (in seconds)`), na.rm = TRUE)
