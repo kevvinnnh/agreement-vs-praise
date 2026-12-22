@@ -266,7 +266,7 @@ fig3_paper <- ggplot(syc, aes(AIType, DirectSycophancy_1, color = AIType)) +
   scale_x_discrete(labels = c(praise = "Praise chatbot", agreement = "Agreement chatbot"),
                    expand = expansion(add = c(.5, .9))) +
   scale_y_continuous(limits = c(0, 100), breaks = seq(0, 100, 20)) +
-  labs(subtitle = paste0("H5: b = ", sprintf("%.1f", syc_eff$diff), ", d = ", sprintf("%.2f", syc_eff$d),
+  labs(subtitle = paste0("H6: b = ", sprintf("%.1f", syc_eff$diff), ", d = ", sprintf("%.2f", syc_eff$d),
                          ", ", fmt_p(syc_eff$p)),
        x = NULL, y = "Perceived sycophancy (0-100)") +
   theme_clean
