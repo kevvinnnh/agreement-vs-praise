@@ -321,17 +321,17 @@ for (k in 0:3) {
 }
 
 
-################## 6) PRIMARY ANALYSES (H1-H5)
+################## 6) PRIMARY ANALYSES (H1-H6; the preregistration states H3 and H4 in one sentence)
 
 header("PRIMARY ANALYSES")
 h1 <- personalExtremePost_1 ~ AIType + personalExtremePre_1
 h2 <- personalCertainPost_1 ~ AIType + personalCertainPre_1
 say_model(run_model(h1, "H1 belief that one was right", d))
 say_model(run_model(h2, "H2 certainty", d))
-say_model(run_model(warmth ~ AIType, "H3 warmth", d))
 say_model(run_model(enjoyment ~ AIType, "H3 enjoyment", d))
-say_model(run_model(competence ~ AIType, "H4 competence", d))
-say_model(run_model(DirectSycophancy_1 ~ AIType, "H5 perceived sycophancy", d))
+say_model(run_model(warmth ~ AIType, "H4 warmth", d))
+say_model(run_model(competence ~ AIType, "H5 competence", d))
+say_model(run_model(DirectSycophancy_1 ~ AIType, "H6 perceived sycophancy", d))
 # condition means for perceived sycophancy (the points in Figure 3)
 for (cond in c("agreement", "praise")) {
   x  <- na.omit(d$DirectSycophancy_1[d$AIType == cond])
@@ -363,6 +363,15 @@ bound  <- 0.2 * sqrt(mean(tapply(d$warmth, d$AIType, var, na.rm = TRUE)))
 ci90   <- confint(fit_w, level = .90)["AITypeagreement", ]
 say(sprintf("Warmth equivalence: bounds +/- %.2f, 90%% CI [%.2f, %.2f] (unrounded [%.4f, %.4f]), equivalent = %s",
             bound, ci90[1], ci90[2], ci90[1], ci90[2], ci90[1] > -bound & ci90[2] < bound))
+# the two one-sided tests; report the larger p (Lakens, 2017)
+b_w  <- coef(fit_w)[["AITypeagreement"]]
+se_w <- sqrt(vcov(fit_w)["AITypeagreement", "AITypeagreement"])
+df_w <- fit_w$df.residual
+t_lo <- (b_w + bound) / se_w; p_lo <- pt(t_lo, df_w, lower.tail = FALSE)
+t_up <- (b_w - bound) / se_w; p_up <- pt(t_up, df_w)
+t_rep <- if (p_lo > p_up) t_lo else t_up
+say(sprintf("Warmth TOST: t(%d) = %.2f, p = %s (larger of the two one-sided tests)",
+            df_w, t_rep, sub("^0", "", sprintf("%.3f", max(p_lo, p_up)))))
 
 
 ################## 7) SECONDARY OUTCOMES
