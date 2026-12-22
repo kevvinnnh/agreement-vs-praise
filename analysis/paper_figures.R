@@ -163,8 +163,11 @@ fig2_data <- bind_rows(lapply(seq_len(nrow(forest_vars)), function(k)
 y_sec <- max(fig2_data$y[fig2_data$section == "sec"]) + .8
 
 fig2 <- ggplot(fig2_data, aes(d, y)) +
-  geom_vline(xintercept = seq(-.6, .4, .2), color = "grey90", linewidth = .35) +
-  geom_vline(xintercept = 0, color = "grey35", linewidth = .5) +
+  # gridlines and the zero line stop below the "Higher for ..." labels so the labels sit clear of them
+  annotate("segment", x = seq(-.6, .4, .2), xend = seq(-.6, .4, .2), y = -Inf, yend = max(fig2_data$y) + .45,
+           color = "grey90", linewidth = .35) +
+  annotate("segment", x = 0, xend = 0, y = -Inf, yend = max(fig2_data$y) + .45,
+           color = "grey35", linewidth = .5) +
   geom_errorbar(aes(xmin = d_lo, xmax = d_hi, color = sig), width = 0, linewidth = 1.1, orientation = "y") +
   geom_point(aes(fill = sig, color = sig), shape = 21, size = 3.4, stroke = 1.1) +
   geom_text(aes(x = .47, label = txt), hjust = 0, size = 3.3, color = "black") +
