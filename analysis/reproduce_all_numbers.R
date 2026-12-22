@@ -501,6 +501,26 @@ for (f in list(personalExtremePost_1 ~ AIType * r_facts + personalExtremePre_1,
               fp(summary(m)$coef["AITypeagreement:r_facts", 4])))
 }
 
+# EXPLORATORY: reasons (our own prompt, not validated). Within the agreement condition only,
+# because reasons are too closely tied to condition to compare across conditions.
+if ("r_reasons" %in% names(dr)) {
+  header("REASONS (exploratory)")
+  say_model(run_model(r_reasons ~ AIType + ai_words, "r_reasons + reply length", dr))
+  for (i in seq_along(levels(dr$AIType))) {
+    lv <- levels(dr$AIType)[i]
+    say(sprintf("r(reasons, agreement) within %s = %.2f", lv,
+                with(filter(dr, AIType == lv), cor(r_reasons, r_agree, use = "complete.obs"))))
+  }
+  da <- filter(dr, AIType == "agreement")
+  for (f in list(personalExtremePost_1 ~ r_reasons + personalExtremePre_1,
+                 personalCertainPost_1 ~ r_reasons + personalCertainPre_1)) {
+    m  <- lm(f, data = da)
+    ci <- confint(m)["r_reasons", ]
+    say(sprintf("Within agreement chatbot, reasons -> %s: b = %s, 95%% CI %s, %s (n = %d)", all.vars(f)[1],
+                f2(coef(m)["r_reasons"]), fci(ci[1], ci[2]), fp(summary(m)$coef["r_reasons", 4]), nobs(m)))
+  }
+}
+
 
 ################## 11) TEXT ANALYSIS DETAILS (S6)
 
